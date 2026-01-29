@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="{{url_for('static', filename= 'style.css')}}" />
+    <title>WEB Scraping</title>
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>NOSSO SITE DE BUSCA DE PREÇOS FAVORITO (E UNICO)</h1>
+        <h2>Monitore preços automaticamente</h2>
+      </header>
+      <main>
+        <form action="/" method="POST">
+          <div>
+            <label for="idlink_produto">Cole o link do seu produto: </label>
+            <input class="caixa" type="text" name="link" id="idlink_produto" />
+            <button type="submit" class="botao">Botão do preço</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </body>
+</html>
+
+
+
