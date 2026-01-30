@@ -6,128 +6,235 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chrome.options import Options
+import random
 
+USER_AGENTS = [
+    # Chrome Windows
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 11.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+
+    # Brave
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Brave/119.0.0.0",
+    "Mozilla/5.0 (Windows NT 11.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Brave/122.0.0.0",
+
+    # Firefox
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+    "Mozilla/5.0 (Windows NT 11.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0",
+
+    # Edge
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+]
+mapa_produtos = {
+    'mercadolivre': {
+        'nome': 'h1',
+        'preco': '.andes-money-amount__fraction',
+        'nota': '.ui-pdp-review__rating'
+
+    },
+    'amazon': {
+        'nome': '#productTitle',
+        'preco': '.a-offscreen',
+        'nota': 'span.a-icon-alt'
+
+    },
+    'kabum': {
+        'nome': 'h1',
+        'preco': 'h4',
+        'nota': None
+
+    },
+    'magalu': {
+        'nome': '[data-testid="heading"]', 
+        'preco': '[data-testid="price-value-integer"]',
+        'nota': '[data-testid="rating-label"]'
+
+    },
+    'pichau': {
+        'nome': 'h1[data-cy="product-page-title"]',
+        'preco': '.price_vista',
+        'nota': '.overallRating'
+        
+    }
+}
 mapa_sites = {
-    'mercado_livre': {
+    'mercadolivre': {
         'nome': '.poly-component__title-wrapper',
         'preco': '.andes-money-amount__fraction',
-        'nota': '.poly-phrase-label'
+        'nota': '.poly-phrase-label',
+        'link': 'https://www.mercadolivre.com.br/',
+        'barra': 'input[name="as_word"]',
+        'grade' : '.ui-search-layout__item'
 
     },
     'amazon': {
         'nome': 'h2.a-size-base-plus',
         'preco': 'span.a-price span.a-offscreen',
-        'nota': 'span.a-icon-alt'
-    
+        'nota': 'span.a-icon-alt',
+        'link': 'https://www.amazon.com.br/',
+        'barra': '#twotabsearchtextbox',
+        'grade' : 'div[data-component-type="s-search-result"]'
+
     },
     'kabum': {
         'nome': '.nameCard', # Simplificado para evitar classes dinâmicas
         'preco': '.priceCard',
-        'nota': None
+        'nota': None,
+        'link': 'https://www.kabum.com.br/',
+        'barra': '[data-testid="searchbar-search-input"]',
+        'grade' : '.productCard'
+
     },
     'magalu': {
         'nome': '[data-testid="product-title"]', # Seletor muito mais estável
         'preco': '[data-testid="price-value"]',
-        'nota': '.sc-gtJxfw'
-    },
-    'casas_bahia': {
-        'nome': '.product-card__title',
-        'preco': '.product-card__highlight-price',
-        'nota': '.product-card__rating'
+        'nota': '.sc-gtJxfw',
+        'link': 'https://www.magazineluiza.com.br/',
+        'barra': '[data-testid="header-search-input"]',
+        'grade' : 'li[data-testid="product-card"]'
+
     },
     'pichau': {
         'nome': '.product_info_title-noMarginBottom',
         'preco': '.price_vista',
-        'nota': None
-    },
-    'americanas': {
-        'nome': 'h2[class*="productName"]', # Busca parte do nome da classe
-        'preco': 'span[class*="productPrice"]',
-        'nota': '.avg-rating'
-    },
-    'netshoes': {
-        'nome': '.card__description--name',
-        'preco': '.price',
-        'nota': '.card__description--stars'
-    },
-    'centauro': {
-        'nome': '[data-testid="product-name"]',
-        'preco': '[data-testid="price-current"]',
-        'nota': '[data-testid="rating-container"]'
-    },
-    'havan': {
-        'nome': '.beon-showcase__item-title', # Removido as tags HTML
-        'preco': '.value',
-        'nota': '.detail-notaPercentual'
+        'nota': None,
+        'link': 'https://www.pichau.com.br/',
+        'barra': 'input[placeholder*="O que você está procurando?"]',
+        'grade' : '[data-cy="product-card"]'
+
     }
 }
 
-
+def user_agent_random():
+    return random.choice(USER_AGENTS)
 
 def limpar_preco(preco):
     preco_limpo = preco.replace('R', '').replace('$', '').replace('.', '').replace(',', '.')
     numero_decimal = float(preco_limpo)
     return numero_decimal
 
+def decidir(link_recebido):
+  
+    url = link_recebido.lower()  #recebido la no flask
+    for site in mapa_produtos:
+        if site in url:
+            return site, url #return o site e o url pra proxima func executar o link recebido e que seletores css usar nesse link
+    print("Escreve um krl de site que eu tenha raspado, por favor!")
+    return None
 
-def consultar_preco(link_recebido):
+def primeira_raspagem(site, url):
+    lista_final = []
     opcoes = Options()
     opcoes.binary_location = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+    opcoes.add_argument(f"user-agent={user_agent_random()}")
+    opcoes.add_argument("--disable-blink-features=AutomationControlled")
+    opcoes.add_argument("--start-maximized")
     driver = webdriver.Chrome(options=opcoes)
-    url = link_recebido
     driver.get(url)
     vigia = WebDriverWait(driver, 10)
-    vigia.until(EC.presence_of_element_located((By.CSS_SELECTOR, '.poly-component__title-wrapper')))
+    site_atual = site
+    vigia.until(EC.presence_of_element_located((By.CSS_SELECTOR, mapa_sites[site_atual]['barra'])))
     html = driver.page_source
     soup = BeautifulSoup(html, 'html.parser')
-    itens = soup.select(".ui-search-layout__item")
-    lista_final = []
-    item = itens[0]
-    driver.quit()
+    
     #NOME PRODUTO
-    nome_item = item.select_one(".poly-component__title-wrapper").get_text()
+    seletor_nome = mapa_produtos[site_atual]['nome']
+
+    nome_tag = soup.select_one(seletor_nome)
+    if not nome_tag:
+        print(f"[ERRO] Nome não encontrado em {site_atual}")
+        return None, site_atual
+
+    nome_item = nome_tag.get_text()
+    
     #PRECO
-    preco = item.select_one(".andes-money-amount").get_text()
-    numero_decimal = limpar_preco(preco)
+    seletor_preco = mapa_produtos[site_atual]['preco']
+
+    preco_tag = soup.select_one(seletor_preco)
+
+    if not preco_tag:
+        print(f"[ERRO] Preço não encontrado em {site_atual}")
+        print(f"Seletor: {seletor_preco}")
+        driver.quit()
+        return None, site_atual
+
+    preco = preco_tag.get_text() 
+    numero_decimal = limpar_preco(preco)    
+
     #NOTA
-    nota = item.select_one(".poly-phrase-label")
+    seletor_nota = mapa_produtos[site_atual]['nota']
+    nota_tag = soup.select_one(seletor_nota)
+    nota_item = nota_tag.get_text() if nota_tag else None
+
+    nota_item = nota_tag.get_text()
     #LISTA FINAL  
-    lista_final.append([nome_item, numero_decimal, nota])
+    driver.quit()
+    lista_final.append([nome_item, numero_decimal, nota_item])
+    return lista_final, site_atual
+    
+
+def outras_quatro_raspagens(nome_produto, site_atual, lista_final):
+    lista_de_sites = list(mapa_sites.keys())
+    x = 0
+    opcoes = Options()
+    opcoes.binary_location = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+    opcoes.add_argument(f"user-agent={user_agent_random()}")
+    opcoes.add_argument("--disable-blink-features=AutomationControlled")
+    opcoes.add_argument("--start-maximized")
+    driver = webdriver.Chrome(options=opcoes)
+    while x < len(lista_de_sites):
+        site = lista_de_sites[x]
+        site_usado = site_atual
+        lista_de_sites = list(mapa_sites.keys())
+        site = lista_de_sites[x]
+        if site != site_usado:
+            url = mapa_sites[site]['link']
+            seletor_barra = mapa_sites[site]['barra']
+            driver.get(url)
+            vigia = WebDriverWait(driver, 10) 
+            vigia.until(EC.presence_of_element_located((By.CSS_SELECTOR, seletor_barra)))
+            campo_busca = driver.find_element(By.CSS_SELECTOR, seletor_barra)
+            campo_busca.click()
+            campo_busca.send_keys(nome_produto, Keys.ENTER)
+            seletor_preco = mapa_produtos[site_atual]['preco']
+            vigia.until(EC.presence_of_element_located((By.CSS_SELECTOR, seletor_preco)))  
+            html = driver.page_source
+            soup = BeautifulSoup(html, 'html.parser')
+            seletor_grade = mapa_sites[site]['grade']
+            itens = soup.select(seletor_grade)
+            if itens:
+                item = itens[0]
+            else:
+                print(f"Nada encontrado no site {site}")
+           
+            #NOME PRODUTO
+            seletor_nome = mapa_sites[site]['nome']
+            nome_item = item.select_one(seletor_nome).get_text()
+            #PRECO
+            # PREÇO (com proteção)
+            seletor_preco = mapa_sites[site_atual]['preco']
+            preco_tag = item.select_one(seletor_preco)
+
+            if not preco_tag:
+                print(f"[ERRO] Preço não encontrado em {site_atual}")
+                print(f"Seletor usado: {seletor_preco}")
+                driver.quit()
+                return None, site_atual
+
+            preco = preco_tag.get_text()
+            numero_decimal = limpar_preco(preco)
+            
+            #NOTA
+            seletor_nota = mapa_sites[site]['nota']
+            if seletor_nota:
+                nota = item.select_one(seletor_nota)
+                nota = nota.get_text() if nota else None
+            else:
+                nota = None
+            #LISTA FINAL  
+            lista_final.append([nome_item, numero_decimal, nota])        
+        if x == 5: 
+            break
+        x += 1
+    driver.quit()
     return lista_final
-    return url
-
-
-
-
-
-for site in mapa_sites:
-    site_atual = site    
-    if site in url:
-        
-    opcoes = Options()
-    opcoes.binary_location = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
-    driver = webdriver.Chrome(options=opcoes)
-    url = link_recebido
-    driver.get(url)
-    vigia = WebDriverWait(driver, 10)
-    seletor_nomes = mapa_sites[site_atual]['nome_item']
-    vigia.until(EC.presence_of_element_located((By.CSS_SELECTOR, '.poly-component__title-wrapper')))
-    html = driver.page_source
-    soup = BeautifulSoup(html, 'html.parser')
-    itens = soup.select(".ui-search-layout__item")
-    lista_final = []
-    item = itens[0]
-    driver.quit()
-    #NOME PRODUTO
-
-    nome_item = item.select_one(".poly-component__title-wrapper").get_text()
-    #PRECO
-    seletor_preco = mapa_sites[site_atual]['preco']
-    preco = item.select_one(seletor_preco).get_text()
-    numero_decimal = limpar_preco(preco)
-    #NOTA
-    nota = item.select_one(".poly-phrase-label")
-    #LISTA FINAL  
-    lista_final.append([nome_item, numero_decimal, nota])        
-
 
